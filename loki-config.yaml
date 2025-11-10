@@ -1,0 +1,77 @@
+server:
+  http_listen_port: 3100
+  # Увеличиваем лимит размера grpc сообщений для больших batch от Promtail
+  grpc_server_max_recv_msg_size: 16777216  # 16MB
+  grpc_server_max_send_msg_size: 16777216  # 16MB
+
+# Отключение проверки org id для локальной разработки
+auth_enabled: false
+
+# Хранение данных на диске (filesystem)
+# Все данные сохраняются в монтируемую папку loki-data на хосте
+storage_config:
+  filesystem:
+    directory: /loki-data/chunks
+  tsdb_shipper:
+    active_index_directory: /loki-data/index
+    cache_location: /loki-data/cache
+    cache_ttl: 24h
+
+# Очистка старых логов и ограничения для защиты от переполнения
+limits_config:
+  retention_period: 720h    # хранить максимум 30 дней
+  # Отключаем отклонение старых логов для разработки (принимаем логи до 30 дней)
+  # reject_old_samples: true
+  # reject_old_samples_max_age: 168h
+  reject_old_samples: false
+  # reject_old_samples_max_age: 0
+  # # Разрешаем timestamp в будущем (до 24 часов) для логов с timestamp из JSON
+  # creation_grace_period: 24h
+
+  # Защита от переполнения при миллиарде логов
+  ingestion_rate_mb: 256          # лимит скорости приёма: 256 MB/сек
+  ingestion_burst_size_mb: 512    # размер буфера: 512 MB
+  max_streams_per_user: 10000     # максимум стримов на пользователя
+  max_line_size: 1024KB            # максимум размера одной строки
+  max_query_length: 721h          # максимум периода запроса
+
+  # Лимиты для запросов
+  max_query_parallelism: 32       # параллелизм запросов
+  max_query_series: 500           # максимум серий в запросе
+  max_streams_matchers_per_query: 1000
+
+compactor:
+  working_directory: /loki-data/retention
+  retention_enabled: true
+  compaction_interval: 10m        # компактирование каждые 10 минут
+  retention_delete_delay: 1h      # задержка перед удалением
+  delete_request_store: filesystem
+
+# Приём логов от клиентов
+ingester:
+  wal:
+    enabled: false           # отключаем журнал WAL на диск
+  chunk_idle_period: 1m      # закрытие чанка после 1 минуты простоя (быстрее сохраняет на диск)
+  max_chunk_age: 20m          # максимум возраста чанка 20 минут (быстрее коммитит)
+  chunk_target_size: 1048576 # целевой размер чанка: 1 MB
+  lifecycler:
+    ring:
+      kvstore:
+        store: inmemory
+      replication_factor: 1
+
+# Схема хранения (TSDB с filesystem - требует дисковых операций)
+schema_config:
+  configs:
+    - from: 2025-10-24
+      store: tsdb
+      schema: v13
+      object_store: filesystem
+      index:
+        prefix: index_
+        period: 24h
+
+# Общие настройки Loki
+common:
+  replication_factor: 1
+  path_prefix: /loki-data

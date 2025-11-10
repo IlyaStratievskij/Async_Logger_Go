@@ -1,0 +1,55 @@
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+    # Уменьшаем batchsize чтобы не превышать лимит Loki (4MB)
+    batchwait: 1s
+    batchsize: 3145728  # 3MB (меньше лимита Loki 4MB)
+    timeout: 10s
+    backoff_config:
+      min_period: 500ms
+      max_period: 5s
+      max_retries: 10
+
+scrape_configs:
+  - job_name: system
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: my_logs
+          __path__: /var/log/*.log
+    pipeline_stages:
+      # Парсим JSON из каждой строки
+      - json:
+          expressions:
+            timestamp: timestamp
+            level: level
+            msg: msg
+            system: system
+            current_id: current_id
+            request_id: request_id
+      # Парсим вложенный объект system
+      - json:
+          source: system
+          expressions:
+            service: ServiceName
+            env: Environment
+            cluster: ClusterID
+            computer_id: ComputerId
+      # Извлекаем метки (используем те же имена, что и в коде логгера)
+      - labels:
+          level:
+          service:
+          env:
+          cluster:
+          current_id:
+          request_id:
+          computer_id:
+      # НЕ используем timestamp stage - используем время чтения файла (текущее время)
+      # НЕ используем output stage - сохраняем исходную JSON строку полностью

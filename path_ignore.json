@@ -1,0 +1,18 @@
+{
+  "exclude": [
+    "docs",
+    "goBuild",
+    "cmd",
+    "coverage_linux_html",
+    "coverage_win_html",
+    "details",
+    "tests",
+    "rabbitmq_broker_data",
+    "scripts",
+    "build",
+
+    "pkg/logger/api_test.go",
+    "internal/domain/ilogger_test.go",
+    "internal/worker/async_logger_test.go"
+  ]
+}
